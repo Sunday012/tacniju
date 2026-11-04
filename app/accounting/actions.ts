@@ -104,7 +104,7 @@ export async function getAccountingParties() {
   const orgId = await getOrgId()
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, full_name, reservation_number, phone_number, rank, district, assembly, email")
+    .select("id, full_name, reservation_number, phone_number, rank, district, assembly, email, address, date_of_birth, department, sex, member_role, family, guardian_spouse_number, office_position")
     .order("full_name", { ascending: true })
 
   const memberProfiles = (profiles || [])
@@ -157,7 +157,7 @@ export async function getAccountingParties() {
 
   const { data: manualLedgers } = await supabase
     .from("ledgers")
-    .select("id, name, phone_number")
+    .select("id, name, phone_number, email, address, contact_person, custom_data")
     .eq("org_id", orgId)
     .eq("ledger_kind", "party")
     .is("source_profile_id", null)
@@ -170,6 +170,18 @@ export async function getAccountingParties() {
     name: ledger.name as string,
     reservation_number: null,
     phone_number: (ledger.phone_number as string) || null,
+    email: (ledger.email as string) || null,
+    address: (ledger.address as string) || null,
+    rank: (ledger.custom_data as any)?.rank || null,
+    district: (ledger.custom_data as any)?.district || null,
+    assembly: (ledger.custom_data as any)?.assembly || null,
+    date_of_birth: (ledger.custom_data as any)?.date_of_birth || null,
+    department: (ledger.custom_data as any)?.department || null,
+    sex: (ledger.custom_data as any)?.sex || null,
+    member_role: null,
+    family: (ledger.custom_data as any)?.family || null,
+    guardian_spouse_number: (ledger.custom_data as any)?.guardian_spouse_number || null,
+    office_position: (ledger.custom_data as any)?.office_position || null,
   }))
 
   const memberParties = memberProfiles.map(profile => ({
@@ -178,9 +190,68 @@ export async function getAccountingParties() {
     name: profile.full_name || "Unnamed Member",
     reservation_number: profile.reservation_number || null,
     phone_number: profile.phone_number || null,
+    email: profile.email || null,
+    address: profile.address || null,
+    rank: profile.rank || null,
+    district: profile.district || null,
+    assembly: profile.assembly || null,
+    date_of_birth: profile.date_of_birth || null,
+    department: profile.department || null,
+    sex: profile.sex || null,
+    member_role: profile.member_role || null,
+    family: profile.family || null,
+    guardian_spouse_number: profile.guardian_spouse_number || null,
+    office_position: profile.office_position || null,
   }))
 
   return [...memberParties, ...manualParties]
+}
+
+export async function updateAccountingPartyDetails(profileOrLedgerId: string, ledgerId: string, values: {
+  phone_number?: string
+  email?: string
+  address?: string
+  rank?: string
+  district?: string
+  assembly?: string
+  date_of_birth?: string
+  department?: string
+  sex?: string
+  family?: string
+  guardian_spouse_number?: string
+  office_position?: string
+}) {
+  const supabase = await createClient()
+  const orgId = await getOrgId()
+  const clean = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value?.trim() || null]))
+  const { data: ledger } = await supabase.from("ledgers").select("source_profile_id").eq("id", ledgerId).eq("org_id", orgId).maybeSingle()
+
+  if (ledger?.source_profile_id) {
+    const { error } = await supabase.from("profiles").update(clean).eq("id", profileOrLedgerId)
+    if (error) return { success: false, error: error.message }
+  } else {
+    const { error } = await supabase.from("ledgers").update({
+      phone_number: clean.phone_number,
+      email: clean.email,
+      address: clean.address,
+      custom_data: {
+        rank: clean.rank,
+        district: clean.district,
+        assembly: clean.assembly,
+        date_of_birth: clean.date_of_birth,
+        department: clean.department,
+        sex: clean.sex,
+        family: clean.family,
+        guardian_spouse_number: clean.guardian_spouse_number,
+        office_position: clean.office_position,
+      },
+    }).eq("id", ledgerId).eq("org_id", orgId)
+    if (error) return { success: false, error: error.message }
+  }
+
+  revalidatePath(`/accounting/info/party/${profileOrLedgerId}`)
+  revalidatePath("/accounting/info/party")
+  return { success: true }
 }
 
 export async function createAccountingParty(formData: FormData) {
@@ -521,15 +592,12 @@ export async function getVoucherProgramOptions() {
   if (accountingError) console.error("Error fetching voucher accounting programs:", accountingError)
   if (eventsError) console.error("Error fetching voucher events:", eventsError)
 
+  const eventNames = new Set((events || []).map(event => event.name.trim().toLowerCase()))
   const options = [
-    ...(accountingPrograms || []).map(program => ({
-      id: program.id,
-      name: program.name,
-    })),
-    ...(events || []).map(event => ({
-      id: event.id,
-      name: event.name,
-    })),
+    ...(events || []).map(event => ({ id: event.id, name: event.name })),
+    ...(accountingPrograms || [])
+      .filter(program => !eventNames.has(program.name.trim().toLowerCase()))
+      .map(program => ({ id: program.id, name: program.name })),
   ]
 
   return options

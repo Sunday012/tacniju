@@ -13,6 +13,8 @@ import type { LedgerTransactionRow } from "@/app/accounting/actions"
 import { deleteLedger, resetLedgerOpeningBalance, type LedgerBalance } from "@/app/management/actions"
 import { deleteVoucher } from "@/app/vouchers/actions"
 import { AdjustBalanceDialog } from "@/components/accounting/adjust-balance-dialog"
+import { EditableRecordNote } from "@/components/accounting/editable-record-note"
+import type { StatementRow } from "@/app/accounting/statements/actions"
 import { toast } from "sonner"
 import { useMemo, useState } from "react"
 
@@ -30,6 +32,8 @@ type DetailSection = {
   title: string
   fields: Field[]
 }
+
+type RelatedRecord = { id: string; name: string; href: string; description?: string }
 
 type TransactionDisplayMode = "raw" | "bank-daybook" | "ledger-party"
 
@@ -145,6 +149,12 @@ export function InfoRecordProfile({
   adjustLedgerName,
   adjustBalance,
   legacyOpeningAdjustment,
+  relatedRecords = [],
+  relatedRecordsTitle = "Linked Records",
+  editableNoteLedgerId,
+  statementRows = [],
+  detailActions,
+  showStatement = false,
 }: {
   title: string
   subtitle?: string
@@ -164,6 +174,12 @@ export function InfoRecordProfile({
   adjustLedgerName?: string
   adjustBalance?: LedgerBalance | null
   legacyOpeningAdjustment?: LegacyOpeningAdjustment | null
+  relatedRecords?: RelatedRecord[]
+  relatedRecordsTitle?: string
+  editableNoteLedgerId?: string
+  statementRows?: StatementRow[]
+  detailActions?: React.ReactNode
+  showStatement?: boolean
 }) {
   const router = useRouter()
   const [deletingVoucherId, setDeletingVoucherId] = useState<string | null>(null)
@@ -292,6 +308,7 @@ export function InfoRecordProfile({
           </TabsList>
 
           <TabsContent value="details" className="space-y-5">
+            {detailActions ? <div className="flex justify-end">{detailActions}</div> : null}
             {details.map(section => (
               <Card key={section.title} className="rounded-[1.75rem] border-slate-200 bg-white shadow-sm">
                 <CardContent className="p-6 sm:p-8">
@@ -312,6 +329,21 @@ export function InfoRecordProfile({
                 </CardContent>
               </Card>
             ))}
+            {relatedRecords.length > 0 ? (
+              <Card className="rounded-[1.75rem] border-slate-200 bg-white shadow-sm">
+                <CardContent className="p-6 sm:p-8">
+                  <h2 className="text-2xl font-semibold text-slate-900">{relatedRecordsTitle}</h2>
+                  <div className="mt-5 divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                    {relatedRecords.map(record => (
+                      <Link key={record.id} href={record.href} className="block px-4 py-4 transition hover:bg-slate-50">
+                        <p className="font-bold text-slate-900">{record.name}</p>
+                        {record.description ? <p className="mt-1 text-sm text-slate-500">{record.description}</p> : null}
+                      </Link>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
           </TabsContent>
 
           <TabsContent value="transactions">
@@ -439,9 +471,21 @@ export function InfoRecordProfile({
                   </div>
                   <h2 className="text-2xl font-semibold text-slate-900">{commentTabLabel}</h2>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 text-base text-slate-600">
-                  {comment || "No comments added yet."}
-                </div>
+                {showStatement ? (
+                  <div className="space-y-4">
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                    <Table className="min-w-[720px]">
+                      <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Money In</TableHead><TableHead className="text-right">Money Out</TableHead><TableHead className="text-right">Balance</TableHead></TableRow></TableHeader>
+                      <TableBody>{statementRows.length ? statementRows.map(row => <TableRow key={row.id}><TableCell>{formatIsoDate(row.date)}</TableCell><TableCell><Link href={getVoucherHref(row.voucherType, row.voucherId)} className="font-semibold hover:text-indigo-700">{row.particulars || row.narration || row.voucherNo}</Link><p className="text-xs text-slate-500">{row.voucherNo} · {row.voucherType}</p></TableCell><TableCell className="text-right font-mono">{row.debit ? row.debit.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "-"}</TableCell><TableCell className="text-right font-mono">{row.credit ? row.credit.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "-"}</TableCell><TableCell className="text-right font-mono font-bold">{row.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell></TableRow>) : <TableRow><TableCell colSpan={5} className="py-10 text-center text-slate-500">No statement transactions for this period.</TableCell></TableRow>}</TableBody>
+                    </Table>
+                  </div>
+                  {editableNoteLedgerId ? <EditableRecordNote ledgerId={editableNoteLedgerId} initialNote={comment} label="statement note" /> : null}
+                  </div>
+                ) : editableNoteLedgerId ? (
+                  <EditableRecordNote ledgerId={editableNoteLedgerId} initialNote={comment} label={commentTabLabel === "Statement" ? "statement note" : "note"} />
+                ) : (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 text-base text-slate-600">{comment || "No comments added yet."}</div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

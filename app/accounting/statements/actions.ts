@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/server"
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { getAccountingOrgId } from "@/lib/accounting-org"
 
 export type StatementOption = {
@@ -32,8 +33,10 @@ async function getOrgId() {
 }
 
 export async function getStatementOptions(kind: "bank" | "cash" | "ledger" | "party"): Promise<StatementOption[]> {
-  const supabase = await createClient()
+  const sessionClient = await createClient()
   const orgId = await getOrgId()
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const supabase = serviceRoleKey ? createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey) : sessionClient
 
   let query = supabase
     .from("ledgers")
@@ -64,8 +67,16 @@ export async function getStatementOptions(kind: "bank" | "cash" | "ledger" | "pa
 export async function getLedgerStatement(ledgerId?: string, startDate?: string, endDate?: string): Promise<StatementReport> {
   if (!ledgerId) return { rows: [], totalDebit: 0, totalCredit: 0 }
 
-  const supabase = await createClient()
+  const sessionClient = await createClient()
   const orgId = await getOrgId()
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const supabase = serviceRoleKey ? createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey) : sessionClient
+  const { data: ledger } = await supabase
+    .from("ledgers")
+    .select("opening_balance, balance_type")
+    .eq("id", ledgerId)
+    .eq("org_id", orgId)
+    .maybeSingle()
 
   let query = supabase
     .from("voucher_entries")
@@ -99,7 +110,7 @@ export async function getLedgerStatement(ledgerId?: string, startDate?: string, 
   const { data, error } = await query
   if (error || !data) return { rows: [], totalDebit: 0, totalCredit: 0 }
 
-  let runningBalance = 0
+  let runningBalance = Number(ledger?.opening_balance || 0) * (ledger?.balance_type === "Cr" ? -1 : 1)
   const rows = (data as any[]).map(entry => {
     const voucher = entry.vouchers
     const otherEntries = (voucher?.voucher_entries || []).filter((line: any) => line.ledger_id !== ledgerId)

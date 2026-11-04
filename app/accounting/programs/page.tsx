@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
 
 export default function AccountingProgramsPage() {
-  redirect("/admin/office/admin-office/budget")
+  redirect("/admin/office/secretariat/financial-secretary/finance-officer/reports")
 }

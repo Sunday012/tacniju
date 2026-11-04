@@ -8,6 +8,7 @@ import { markManualEventAttendance } from "@/app/admin/events/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 type Member = {
   id: string
@@ -18,6 +19,7 @@ type Member = {
 export function ManualEventAttendance({ eventId, members }: { eventId: string; members: Member[] }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
+  const [category, setCategory] = useState<"Men" | "Women" | "Children">("Men")
   const [pending, startTransition] = useTransition()
   const router = useRouter()
   const visibleMembers = useMemo(() => {
@@ -28,7 +30,7 @@ export function ManualEventAttendance({ eventId, members }: { eventId: string; m
 
   const markPresent = (profileId: string) => {
     startTransition(async () => {
-      const result = await markManualEventAttendance(eventId, profileId)
+      const result = await markManualEventAttendance(eventId, profileId, category)
       if (!result.success) {
         toast.error(result.message || "Could not mark attendance.")
         return
@@ -53,6 +55,10 @@ export function ManualEventAttendance({ eventId, members }: { eventId: string; m
             <SheetDescription>Search the member register and add a person to this event attendance.</SheetDescription>
           </SheetHeader>
           <div className="p-6">
+            <div className="mb-4">
+              <p className="mb-1.5 text-sm font-bold text-slate-700">Attendance category</p>
+              <Select value={category} onValueChange={(value: "Men" | "Women" | "Children") => setCategory(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["Men", "Women", "Children"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+            </div>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name or reservation number" className="pl-9" autoFocus />

@@ -57,6 +57,7 @@ export default async function LedgerProfilePage({
       transactionStartDate={startDate}
       transactionEndDate={endDate}
       comment={ledger.description || "No extra notes added for this ledger yet."}
+      editableNoteLedgerId={ledger.id}
       transactionDisplayMode="ledger-party"
       deleteLedgerId={ledger.id}
       deleteLabel="Ledger"

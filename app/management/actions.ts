@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/server"
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { revalidatePath } from "next/cache"
 import { getAccountingOrgId } from "@/lib/accounting-org"
 import { getNextVoucherNo, getVoucherPrefix } from "@/lib/voucher-numbering"
@@ -378,8 +379,12 @@ async function getVoucherEntryMovements(supabase: Awaited<ReturnType<typeof crea
 
 // Current (closing) balance per ledger: opening balance + netted voucher movements.
 export async function getLedgerBalances(): Promise<Record<string, LedgerBalance>> {
-    const supabase = await createClient()
+    const sessionClient = await createClient()
     const orgId = await getOrgId()
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const supabase = serviceRoleKey
+        ? createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey)
+        : sessionClient
 
     const { data: ledgersData, error: ledgersError } = await supabase
         .from("ledgers")
@@ -405,6 +410,22 @@ export async function getLedgerBalances(): Promise<Record<string, LedgerBalance>
     }
 
     return balances
+}
+
+export async function updateLedgerNote(id: string, note: string) {
+    const supabase = await createClient()
+    const orgId = await getOrgId()
+    const { error } = await supabase
+        .from("ledgers")
+        .update({ description: note.trim() || null, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("org_id", orgId)
+
+    if (error) return { success: false, error: error.message }
+    revalidatePath(`/accounting/info/ledger/${id}`)
+    revalidatePath(`/accounting/info/bank-account/${id}`)
+    revalidatePath(`/accounting/info/party/${id}`)
+    return { success: true }
 }
 
 export async function createLedger(payload: Omit<Ledger, "id">) {

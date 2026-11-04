@@ -107,11 +107,11 @@ export const adminOfficeMainAreas: AdminMenuNode[] = [
             description: "Program, files, and records.",
             icon: WalletCards,
             children: [
-              { slug: "program", href: officePath("secretariat", "financial-secretary", "finance-officer", "program"), label: "Financial Report", description: "Review event program finances.", icon: ClipboardList },
+              { slug: "financial-report", href: officePath("secretariat", "financial-secretary", "finance-officer", "financial-report"), label: "Financial Report", description: "Review the financial position of an event.", icon: FileBarChart },
               {
                 slug: "reports",
                 href: officePath("secretariat", "financial-secretary", "finance-officer", "reports"),
-                label: "Reports",
+                label: "Program Report",
                 description: "Review event, attendance, income, expense, debtor, and creditor reports.",
                 icon: FileBarChart,
                 children: [
@@ -297,12 +297,11 @@ export const adminOfficeRecordTools: OfficeTool[] = [
 export const adminOfficeSystemTools: OfficeTool[] = [{ href: "/admin/system", label: "System Control", description: "Open system administration.", icon: Settings }]
 
 export function resolveAdminMenuNode(office: string, sections: string[] = []) {
-  const isControlUnitAlias = office === "admin-control-unit"
-  let node = isControlUnitAlias
-    ? adminOfficeMainAreas.find((area) => area.slug === "admin-office")?.children?.find((child) => child.slug === "admin-control-unit")
-    : adminOfficeMainAreas.find((area) => area.slug === office)
-  const remainingSections = isControlUnitAlias ? sections : sections
-  for (const section of remainingSections) {
+  const normalizedOffice = office === "admin-control-unit" ? "admin-office" : office
+  const normalizedSections = office === "admin-control-unit" ? ["admin-control-unit", ...sections] : sections
+  let node = adminOfficeMainAreas.find((area) => area.slug === normalizedOffice)
+
+  for (const section of normalizedSections) {
     node = node?.children?.find((child) => child.slug === section)
   }
   return node

@@ -213,7 +213,7 @@ export function VoucherEntry({
     const referenceOptions = voucherType === "Purchase"
         ? batchReferences.map(batch => ({ value: batch.voucherNo || batch.id, label: batch.batchNo }))
         : programs.map(program => ({ value: program.id, label: program.name }))
-    const referenceLabel = voucherType === "Purchase" ? "Batch" : "Program"
+    const referenceLabel = voucherType === "Purchase" ? "Batch" : "Event / Program"
 
     const [selectedItems, setSelectedItems] = useState<VoucherItemPayload[]>(() => buildInitialItems(initialVoucher))
     // We add 'amount' to support single-entry mode (Payment, Receipt, Contra)

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import { getAccountGroups, getLedgerBalances, getLedgers } from "@/app/management/actions"
 import { getLedgerTransactions } from "@/app/accounting/actions"
 import { InfoRecordProfile } from "@/components/accounting/info-record-profile"
+import { getLedgerStatement } from "@/app/accounting/statements/actions"
 
 export default async function BankAccountProfilePage({
   params,
@@ -19,7 +20,10 @@ export default async function BankAccountProfilePage({
   const currentYear = new Date().getFullYear()
   const startDate = searchParams.start || `${currentYear}-01-01`
   const endDate = searchParams.end || `${currentYear}-12-31`
-  const transactions = await getLedgerTransactions(account.id, startDate, endDate)
+  const [transactions, statement] = await Promise.all([
+    getLedgerTransactions(account.id, startDate, endDate),
+    getLedgerStatement(account.id, startDate, endDate),
+  ])
   const currentBalance = balances[account.id]
   const signedBalance = currentBalance
     ? (currentBalance.type === "Cr" ? -currentBalance.amount : currentBalance.amount)
@@ -61,6 +65,9 @@ export default async function BankAccountProfilePage({
       transactionEndDate={endDate}
       comment={account.description || "No statement notes added for this bank account yet."}
       commentTabLabel="Statement"
+      statementRows={statement.rows}
+      editableNoteLedgerId={account.id}
+      showStatement
       transactionDisplayMode="bank-daybook"
       deleteLedgerId={account.id}
       deleteLabel="Bank Account"

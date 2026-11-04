@@ -1,5 +1,7 @@
-import FinancialReportPage from "../financial-report/page"
+import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
-export default FinancialReportPage
+export default function FinanceOfficerProgramPage() {
+  redirect("/admin/office/secretariat/financial-secretary/finance-officer/reports")
+}

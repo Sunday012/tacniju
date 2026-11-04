@@ -58,6 +58,13 @@ export default async function GroupProfilePage({
       transactionEndDate={endDate}
       comment="This page gives you a quick view of how the group is structured and what records are tied to it."
       transactionDisplayMode="ledger-party"
+      relatedRecords={linkedLedgers.map(ledger => ({
+        id: ledger.id,
+        name: ledger.name,
+        href: `/accounting/info/ledger/${ledger.id}`,
+        description: `${ledger.balance_type} · ${ledger.active ? "Active" : "Inactive"}`,
+      }))}
+      relatedRecordsTitle="Ledgers Under This Group"
     />
   )
 }

@@ -74,7 +74,7 @@ export async function deleteEvent(eventId: string) {
     return { success: true }
 }
 
-export async function markManualEventAttendance(eventId: string, profileId: string) {
+export async function markManualEventAttendance(eventId: string, profileId: string, attendeeCategory?: "Men" | "Women" | "Children") {
     const { supabase, user, profile } = await getCurrentAccessProfile()
     if (!user) return { success: false, message: "Unauthorized" }
 
@@ -107,6 +107,7 @@ export async function markManualEventAttendance(eventId: string, profileId: stri
         event_date: event.event_date,
         attended: true,
         marked_by: user.id,
+        attendee_category: attendeeCategory || null,
     })
     if (error) return { success: false, message: error.message }
 

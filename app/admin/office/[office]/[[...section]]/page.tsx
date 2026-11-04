@@ -6,8 +6,10 @@ import { createClient } from "@/lib/server"
 export const dynamic = "force-dynamic"
 
 export default async function AdminOfficePage({ params }: { params: { office: string; section?: string[] } }) {
-  const sections = params.section || []
-  const node = resolveAdminMenuNode(params.office, sections)
+  const isControlUnitAlias = params.office === "admin-control-unit"
+  const office = isControlUnitAlias ? "admin-office" : params.office
+  const sections = isControlUnitAlias ? ["admin-control-unit", ...(params.section || [])] : params.section || []
+  const node = resolveAdminMenuNode(office, sections)
   if (!node) notFound()
 
   const supabase = await createClient()
@@ -18,13 +20,11 @@ export default async function AdminOfficePage({ params }: { params: { office: st
     ? await supabase.from("profiles").select("id, is_admin, department, member_role, email, full_name").eq("id", user.id).maybeSingle()
     : { data: null }
   const access = await getAdminOfficeAccess(profile ? { ...profile, email: profile.email || user?.email } : null)
-  if (!canOpenAdminOfficeSlug(access, params.office)) notFound()
+  if (!canOpenAdminOfficeSlug(access, office)) notFound()
 
   const backHref = sections.length
-    ? `/admin/office/${[params.office, ...sections.slice(0, -1)].join("/")}`
-    : params.office === "admin-control-unit"
-      ? "/admin/office/admin-office"
-      : "/admin"
+    ? `/admin/office/${[office, ...sections.slice(0, -1)].join("/")}`
+    : "/admin"
 
   return <AdminOfficeDirectory node={node} backHref={backHref} />
 }
