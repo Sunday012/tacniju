@@ -17,7 +17,7 @@ export default async function EditDreamPage({ params }: { params: { id: string }
 
   async function saveAction(formData: FormData) {
     "use server"
-    await saveDreamScenes(params.id, formData)
+    return saveDreamScenes(params.id, formData)
   }
 
   return (

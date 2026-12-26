@@ -8,7 +8,7 @@ export default async function NewDreamPage() {
 
   async function createDreamHeaderAction(formData: FormData) {
     "use server"
-    await createDreamHeader(formData)
+    return createDreamHeader(formData)
   }
 
   return <NewDreamSheet owners={owners} action={createDreamHeaderAction} />

@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { createDreamHeader, getAdminDreams, getDreamCategories, getDreamOwners } from "@/app/actions/dreams"
-import NewDreamSheet from "@/components/admin/dreams/NewDreamSheet"
 import { DreamSummaryClient } from "./dream-summary-client"
 
 export const dynamic = "force-dynamic"
@@ -17,7 +16,7 @@ export default async function DreamSummaryPage({ searchParams }: { searchParams:
 
   async function createDreamHeaderAction(formData: FormData) {
     "use server"
-    await createDreamHeader(formData)
+    return createDreamHeader(formData)
   }
 
   return (

@@ -3,14 +3,15 @@ import { notFound } from "next/navigation"
 import { format, parseISO } from "date-fns"
 import { ArrowLeft, CalendarDays, FileText, Hash, UserRound } from "lucide-react"
 import { getAdminDreams } from "@/app/actions/dreams"
+import { dreamScenes } from "@/lib/dream-views"
 
 export const dynamic = "force-dynamic"
 
 export default async function DreamMonthSummaryPage({ params }: { params: { month: string } }) {
-  const { dreams } = await getAdminDreams()
+  const { dreams, error } = await getAdminDreams()
 
   // params.month should be "YYYY-MM"
-  if (!/^\d{4}-\d{2}$/.test(params.month)) notFound()
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)) notFound()
 
   const monthDreams = dreams.filter(dream => dream.dream_date.startsWith(params.month))
   
@@ -31,7 +32,7 @@ export default async function DreamMonthSummaryPage({ params }: { params: { mont
       </div>
 
       <section className="space-y-2">
-        {monthDreams.length === 0 ? (
+        {error ? <p role="alert">Dreams could not be loaded. Please try again.</p> : monthDreams.length === 0 ? (
           <div className="rounded-lg border border-slate-200 bg-white/85 p-10 text-center">
             <FileText className="mx-auto h-10 w-10 text-slate-300" />
             <h2 className="mt-4 text-lg font-extrabold text-slate-800">No dreams documented this month</h2>
@@ -52,6 +53,13 @@ export default async function DreamMonthSummaryPage({ params }: { params: { mont
                       {dream.owner?.reservation_number || "-"}
                     </span>
                   </div>
+                  <ul aria-label="Scene categories" className="mt-2 flex flex-wrap gap-2">
+                    {dreamScenes(dream).map(scene => (
+                      <li key={scene.scene_order} className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                        {dream.scenes && dream.scenes.length > 1 ? `Scene ${scene.scene_order} · ` : ""}{scene.category?.name ?? "Uncategorized"}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
                 <p className="inline-flex shrink-0 items-center gap-1.5 text-xs font-black text-slate-500">
                   <CalendarDays className="h-3.5 w-3.5 text-indigo-500" />

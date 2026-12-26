@@ -65,6 +65,8 @@ function normalizeDreamRecord(row: any): DreamRecord {
   } as DreamRecord
 }
 
+const dreamSceneFields = "id, dream_id, category_id, scene_order, body, created_at, updated_at, category:dream_categories(id, parent_id, name, description, is_active, created_at)"
+
 async function requireAdmin() {
   const supabase = await createClient()
   const {
@@ -133,29 +135,39 @@ export async function getAdminDreams() {
   const { supabase, error } = await requireAdmin()
   if (error) return { error, dreams: [] as DreamRecord[] }
 
-  const { data, error: fetchError } = await supabase
-    .from("dreams")
-    .select(`
-      id,
-      dream_date,
-      title,
-      body,
-      profile_id,
-      category_id,
-      created_at,
-      updated_at,
-      category:dream_categories(id, parent_id, name, description, is_active, created_at),
-      owner:profiles!dreams_profile_id_fkey(id, full_name, reservation_number)
-    `)
-    .order("dream_date", { ascending: false })
-    .order("created_at", { ascending: false })
+  const dreams: DreamRecord[] = []
+  const pageSize = 500
 
-  if (fetchError) {
-    console.error("Error fetching dreams:", fetchError)
-    return { error: fetchError.message, dreams: [] as DreamRecord[] }
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error: fetchError } = await supabase
+      .from("dreams")
+      .select(`
+        id,
+        dream_date,
+        title,
+        body,
+        profile_id,
+        category_id,
+        created_at,
+        updated_at,
+        category:dream_categories(id, parent_id, name, description, is_active, created_at),
+        owner:profiles!dreams_profile_id_fkey(id, full_name, reservation_number),
+        scenes:dream_scenes(${dreamSceneFields})
+      `)
+      .order("dream_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .order("scene_order", { referencedTable: "scenes" })
+      .range(offset, offset + pageSize - 1)
+
+    if (fetchError) {
+      console.error("Error fetching dreams:", fetchError)
+      return { error: fetchError.message, dreams: [] as DreamRecord[] }
+    }
+
+    dreams.push(...data.map(normalizeDreamRecord))
+    if (data.length < pageSize) return { dreams }
   }
-
-  return { dreams: (data || []).map(normalizeDreamRecord) }
 }
 
 export async function getAdminDream(id: string) {
@@ -188,11 +200,11 @@ export async function getAdminDream(id: string) {
 
   const { data: scenes, error: scenesError } = await supabase
     .from("dream_scenes")
-    .select("id, dream_id, category_id, scene_order, body, created_at, updated_at, category:dream_categories(id, parent_id, name, description, is_active, created_at)")
+    .select(dreamSceneFields)
     .eq("dream_id", id)
     .order("scene_order", { ascending: true })
 
-  if (scenesError && !scenesError.message.includes("dream_scenes")) {
+  if (scenesError) {
     console.error("Error fetching dream scenes:", scenesError)
     return { error: scenesError.message, dream: null }
   }
@@ -467,40 +479,28 @@ export async function saveDreamScenes(id: string, formData: FormData) {
         category_id: typeof scene?.category_id === "string" && scene.category_id ? scene.category_id : null,
         body: typeof scene?.body === "string" ? scene.body.trim() : "",
       }))
-      .filter((scene) => scene.body)
   } catch {
     return { error: "The dream scenes could not be read. Please try again." }
   }
 
   if (!parsedScenes.length) return { error: "Add at least one dream scene." }
+  const blankScene = parsedScenes.findIndex((scene) => !scene.body)
+  if (blankScene !== -1) return { error: `Enter text for scene ${blankScene + 1} or remove it before saving.` }
 
-  const firstScene = parsedScenes[0]
-  const { error: updateError } = await supabase
-    .from("dreams")
-    .update({
-      dream_date: dreamDate,
-      profile_id: profileId,
-      title,
-      category_id: firstScene.category_id,
-      body: firstScene.body,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", dreamId)
+  const { error: saveError } = await supabase.rpc("save_dream_scenes", {
+    p_dream_id: dreamId,
+    p_dream_date: dreamDate,
+    p_profile_id: profileId,
+    p_title: title,
+    p_scenes: parsedScenes,
+  })
 
-  if (updateError) return { error: updateError.message }
-
-  const { error: deleteError } = await supabase.from("dream_scenes").delete().eq("dream_id", dreamId)
-  if (deleteError) return { error: deleteError.message }
-
-  const { error: insertError } = await supabase.from("dream_scenes").insert(
-    parsedScenes.map((scene, index) => ({
-      dream_id: dreamId,
-      category_id: scene.category_id,
-      scene_order: index + 1,
-      body: scene.body,
-    })),
-  )
-  if (insertError) return { error: insertError.message }
+  if (saveError) {
+    console.error("Error saving dream scenes:", saveError)
+    if (saveError.code === "P0002") return { error: "This dream record could not be found." }
+    if (saveError.code === "23503") return { error: "The selected owner or a scene category is unavailable. Update the selection and try again." }
+    return { error: "The dream scenes could not be saved. Please try again." }
+  }
 
   revalidatePath("/admin/records/dreams")
   revalidatePath("/admin/records/dreams/summary")
